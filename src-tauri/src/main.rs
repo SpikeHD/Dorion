@@ -275,6 +275,18 @@ fn main() {
       command_line_args.push(("remote-debugging-port".into(), Some(port)));
     }
 
+    // unused Chromium features
+    command_line_args.push(("disable-features".into(), Some("Autofill,SidePanel,Collaboration,WebBluetooth,Geolocation,Translate,Prerender,Prefetch,Shopping,MediaSession,PrivacySandbox".into())));
+    command_line_args.push(("renderer-process-limit".into(), Some("1".into())));
+
+    // semicolon-separated extra Chromium switches, "name" or "name=value"
+    if let Ok(extra) = std::env::var("DORION_EXTRA_CEF_ARGS") {
+      for arg in extra.split(';').filter(|a| !a.is_empty()) {
+        let (name, value) = arg.split_once('=').unwrap_or((arg, ""));
+        command_line_args.push((name.to_string(), (!value.is_empty()).then_some(value.to_string())));
+      }
+    }
+
     tauri_runtime_cef::configure(tauri_runtime_cef::CefConfig {
       identifier: context.config().identifier.clone(),
       command_line_args,
