@@ -117,9 +117,6 @@ features = [
     "Wdk_System_SystemServices"
 ]
 
-[target.aarch64-unknown-linux-gnu]
-linker = "aarch64-linux-gnu-gcc"
-
 [features]
 # I would love to be able to specify default features by OS someday, because macOS
 # does not support rpc and hotkeys lol
@@ -127,14 +124,3 @@ default = ["rpc", "blur", "hotkeys"]
 hotkeys = []
 rpc = ["rsrpc"]
 blur = ["window-vibrancy"]
-
-[target.x86_64-unknown-linux-gnu]
-rustflags = [
-    "-C", "link-arg=-fuse-ld=lld",
-]
-
-# Also use lld on macos
-[target.'cfg(target_os = "macos")']
-rustflags = [
-    "-C", "link-arg=-fuse-ld=lld",
-]
