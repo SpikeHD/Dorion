@@ -122,9 +122,6 @@ features = [
 tauri-codegen = "~2.7.2"
 tauri-plugin = "~2.7.1"
 
-[target.aarch64-unknown-linux-gnu]
-linker = "aarch64-linux-gnu-gcc"
-
 [features]
 # I would love to be able to specify default features by OS someday, because macOS
 # does not support rpc and hotkeys lol
@@ -132,14 +129,3 @@ default = ["rpc", "blur", "hotkeys"]
 hotkeys = ["livesplit-hotkey"]
 rpc = ["rsrpc", "sysinfo", "window_titles"]
 blur = ["window-vibrancy"]
-
-[target.x86_64-unknown-linux-gnu]
-rustflags = [
-    "-C", "link-arg=-fuse-ld=lld",
-]
-
-# Also use lld on macos
-[target.'cfg(target_os = "macos")']
-rustflags = [
-    "-C", "link-arg=-fuse-ld=lld",
-]
