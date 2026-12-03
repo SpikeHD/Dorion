@@ -226,21 +226,8 @@ pub fn update_main_kinda() {
   };
 
   println!("Extracting update...");
-  let extracted = std::process::Command::new("powershell")
-    .args([
-      "-Command",
-      &format!(
-        "Expand-Archive -Force -Path '{}' -DestinationPath '{}'",
-        release_path.display(),
-        install_dir.display()
-      ),
-    ])
-    .status()
-    .map(|status| status.success())
-    .unwrap_or(false);
-
-  if !extracted {
-    println!("Failed to extract the update");
+  if let Err(e) = extract_update(&release_path, &install_dir) {
+    println!("Failed to extract the update: {}", e);
     return;
   }
 
@@ -249,6 +236,21 @@ pub fn update_main_kinda() {
   if let Some(old) = old_updater {
     remove_old_updater(&old);
   }
+}
+
+// Extract the downloaded portable update over the install folder. Using the zip crate keeps
+// the updater self-contained instead of shelling out to PowerShell.
+#[cfg(target_os = "windows")]
+fn extract_update(zip_path: &std::path::Path, install_dir: &std::path::Path) -> Result<(), String> {
+  let file = std::fs::File::open(zip_path)
+    .map_err(|e| format!("Failed to open {}: {}", zip_path.display(), e))?;
+
+  let mut archive =
+    zip::ZipArchive::new(file).map_err(|e| format!("Failed to read the update archive: {}", e))?;
+
+  archive
+    .extract(install_dir)
+    .map_err(|e| format!("Failed to write to {}: {}", install_dir.display(), e))
 }
 
 // We cannot delete the file we are currently running from, so we politely ask PowerShell
