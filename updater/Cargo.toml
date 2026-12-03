@@ -17,3 +17,6 @@ sudo = "0.6.0"
 
 #[cfg(target_os = "windows")]
 is_elevated = "0.1.2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
