@@ -5,7 +5,8 @@
   "remote": {
     "urls": [
       "https://discord.com/*",
-      "https://*.discord.com/*"
+      "https://ptb.discord.com/*",
+      "https://canary.discord.com/*"
     ]
   },
   "platforms": [
@@ -14,8 +15,7 @@
     "linux"
   ],
   "windows": [
-    "main",
-    "popout-*"
+    "main"
   ],
   "permissions": [
     "core:path:default",
