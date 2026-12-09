@@ -58,6 +58,8 @@ mod config;
 mod functionality;
 mod gpu;
 mod injection;
+#[cfg(target_os = "linux")]
+mod permissions;
 mod processors;
 mod profiles;
 mod release;
@@ -280,28 +282,10 @@ fn main() {
     });
 
     tauri_runtime_cef::set_permission_policy(|request, responder| {
-      use tauri_runtime_cef::{DenyReason, PermissionKind};
-
-      if request.webview_label != "main" {
-        return responder.deny(DenyReason::PolicyDenied);
-      }
-
-      let allowed = request.kinds.iter().all(|kind| {
-        matches!(
-          kind,
-          PermissionKind::Microphone
-            | PermissionKind::Camera
-            | PermissionKind::CameraPanTiltZoom
-            | PermissionKind::ScreenCapture
-            | PermissionKind::CapturedSurfaceControl
-            | PermissionKind::Notifications
-        )
-      });
-
-      if allowed {
+      if permissions::is_allowed(&request) {
         responder.allow();
       } else {
-        responder.deny(DenyReason::PolicyDenied);
+        responder.deny(tauri_runtime_cef::DenyReason::PolicyDenied);
       }
     });
 
