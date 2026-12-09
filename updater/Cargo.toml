@@ -12,8 +12,5 @@ serde_json = "1.0"
 ureq = { version = "2.10.1", features = ["tls"] }
 pico-args = "0.5.0"
 
-#[cfg(not(target_os = "windows"))]
+[target.'cfg(not(target_os = "windows"))'.dependencies]
 sudo = "0.6.0"
-
-#[cfg(target_os = "windows")]
-is_elevated = "0.1.2"
