@@ -199,7 +199,7 @@ jobs:
 
       - name: Use system CEF in the RPM config
         # json_patch merge deletes keys set to null
-        run: jq '.bundle.linux.rpm.files = null | .bundle.linux.rpm.depends = ["cef"]' src-tauri/tauri.linux.conf.json > shared-cef.json
+        run: jq '.bundle.linux.rpm.files = null | .bundle.linux.rpm.depends = ["cef", "libssl.so.3()(64bit)", "libcrypto.so.3()(64bit)"]' src-tauri/tauri.linux.conf.json > shared-cef.json
 
       - name: Package .rpm (x86_64)
         if: matrix.target == 'x86_64-unknown-linux-gnu'
