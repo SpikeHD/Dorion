@@ -6254,7 +6254,7 @@ dependencies = [
 [[package]]
 name = "tauri-runtime-cef"
 version = "0.1.0"
-source = "git+https://github.com/SpikeHD/tauri-runtime-cef.git#3be79e39b1aa45b6f7ada73024d956afa6e280de"
+source = "git+https://github.com/SpikeHD/tauri-runtime-cef.git#80f0c26bc81ce21ff54df397143dfaeb1ca27cae"
 dependencies = [
  "base64 0.22.1",
  "cef",
