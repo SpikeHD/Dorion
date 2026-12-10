@@ -5,7 +5,8 @@
   "remote": {
     "urls": [
       "https://discord.com/*",
-      "https://*.discord.com/*"
+      "https://ptb.discord.com/*",
+      "https://canary.discord.com/*"
     ]
   },
   "platforms": [
@@ -45,6 +46,7 @@
           "url": "http://**/*"
         }
       ]
-    }
+    },
+    "dorion-commands"
   ]
 }
