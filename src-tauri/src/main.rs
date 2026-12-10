@@ -544,13 +544,12 @@ fn main() {
             let path = url.path();
             log!("Deep link event: {path}");
 
-            if let Some(win) = handle.get_webview_window("main") {
-              let full_url = get_client_url();
-              let url = Url::parse(format!("{full_url}{path}").as_str());
-
-              if let Ok(url) = url {
-                win.navigate(url).unwrap_or_default();
-              }
+            // Only the path is taken from the link, so we stay on Discord
+            if let Some(win) = handle.get_webview_window("main")
+              && let Ok(mut url) = Url::parse(&get_client_url())
+            {
+              url.set_path(path);
+              win.navigate(url).unwrap_or_default();
             }
           }
         }
