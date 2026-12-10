@@ -21,11 +21,24 @@ pub async fn clear_css_cache() {
 }
 
 #[cfg(not(target_os = "windows"))]
+const MAX_IMPORT_DEPTH: u8 = 8;
+
+#[cfg(not(target_os = "windows"))]
 #[tauri::command]
 pub fn localize_imports(
   win: tauri::WebviewWindow<crate::Runtime>,
   css: String,
   name: String,
+) -> String {
+  localize_imports_depth(win, css, name, 0)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn localize_imports_depth(
+  win: tauri::WebviewWindow<crate::Runtime>,
+  css: String,
+  name: String,
+  depth: u8,
 ) -> String {
   use tauri::Emitter;
 
@@ -58,6 +71,7 @@ pub fn localize_imports(
     let url = groups.get(1).unwrap().as_str().replace(['\'', '\"'], "");
 
     if url.is_empty() {
+      new_css = new_css.replace(&full_import, "");
       continue;
     }
 
@@ -135,8 +149,12 @@ pub fn localize_imports(
 
   // If any of this css still contains imports, we need to re-process it
   if reg.is_match(new_css.as_str()) {
-    log!("Re-processing CSS imports...");
-    new_css = localize_imports(win.clone(), new_css, name.clone());
+    if depth < MAX_IMPORT_DEPTH {
+      log!("Re-processing CSS imports...");
+      new_css = localize_imports_depth(win.clone(), new_css, name.clone(), depth + 1);
+    } else {
+      log!("Too many nested CSS imports, skipping the rest");
+    }
   }
 
   win
