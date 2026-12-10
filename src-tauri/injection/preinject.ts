@@ -252,13 +252,8 @@ async function handleThemeInjection() {
 
   return `;(() => {
     const ts = document.querySelector('#dorion-theme')
-    ts.textContent = \`
-      ${cleanContents?.replace(/`/g, '\\`')
-      // To this day I do not know why I need to do this
-      .replace(/\\8/g, '')
-      .replace(/\\9/g, '')
-    }
-    \`
+    // Inserted as a string literal so the CSS can't run code
+    ts.textContent = ${JSON.stringify(cleanContents ?? '')}
 
     console.log('[Theme Loader] Appending Styles')
   })()`
@@ -283,13 +278,8 @@ async function handleClientModThemeInjection() {
 
   return `;(() => {
     const ts = document.querySelector('#dorion-client-mods-themes')
-    ts.textContent = \`
-      ${cleanContents?.replace(/`/g, '\\`')
-      // To this day I do not know why I need to do this
-      .replace(/\\8/g, '')
-      .replace(/\\9/g, '')
-    }
-    \`
+    // Inserted as a string literal so the CSS can't run code
+    ts.textContent = ${JSON.stringify(cleanContents ?? '')}
 
     console.log('[Theme Loader] Appending Client Mod Styles')
   })()`
