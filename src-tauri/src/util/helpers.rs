@@ -13,7 +13,7 @@ pub async fn fetch_image(url: String) -> Option<String> {
     .header("User-Agent", "Dorion")
     .send()
     .await
-    .unwrap();
+    .ok()?;
 
   // extract the content type
   let content_type = response
@@ -30,7 +30,7 @@ pub async fn fetch_image(url: String) -> Option<String> {
     return None;
   }
 
-  let bytes = response.bytes().await.unwrap();
+  let bytes = response.bytes().await.ok()?;
   let base64 = general_purpose::STANDARD.encode(bytes);
   let image = format!("data:{content_type};base64,{base64}");
 
