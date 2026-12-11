@@ -30,11 +30,11 @@ pub fn localize_imports(
   css: String,
   name: String,
 ) -> String {
-  localize_imports_depth(win, css, name, 0)
+  localize_imports_with_depth(win, css, name, 0)
 }
 
 #[cfg(not(target_os = "windows"))]
-fn localize_imports_depth(
+fn localize_imports_with_depth(
   win: tauri::WebviewWindow<crate::Runtime>,
   css: String,
   name: String,
@@ -151,7 +151,7 @@ fn localize_imports_depth(
   if reg.is_match(new_css.as_str()) {
     if depth < MAX_IMPORT_DEPTH {
       log!("Re-processing CSS imports...");
-      new_css = localize_imports_depth(win.clone(), new_css, name.clone(), depth + 1);
+      new_css = localize_imports_with_depth(win.clone(), new_css, name.clone(), depth + 1);
     } else {
       log!("Too many nested CSS imports, skipping the rest");
     }
