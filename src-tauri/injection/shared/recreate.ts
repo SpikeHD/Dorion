@@ -108,7 +108,6 @@ const LOCAL_PROTOCOLS = ['about:', 'blob:', 'data:', 'javascript:']
 
 function isExternal(url: string) {
   try {
-    // Relative URLs resolve against the page, "//host" ones are not internal
     const parsed = new URL(url, window.location.href)
 
     if (LOCAL_PROTOCOLS.includes(parsed.protocol)) return false

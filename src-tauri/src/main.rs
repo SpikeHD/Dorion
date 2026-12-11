@@ -544,7 +544,7 @@ fn main() {
             let path = url.path();
             log!("Deep link event: {path}");
 
-            // Only the path is taken from the link, so we stay on Discord
+            // Only the path is taken from the link
             if let Some(win) = handle.get_webview_window("main")
               && let Ok(mut url) = Url::parse(&get_client_url())
             {
