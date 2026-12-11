@@ -34,11 +34,16 @@ pub fn get_release(user: impl AsRef<str>, repo: impl AsRef<str>) -> Result<Relea
   let release_names: Vec<String> = asset_array
     .unwrap()
     .iter()
-    .map(|asset| asset["name"].as_str().unwrap().to_string())
+    .filter_map(|asset| asset["name"].as_str().map(String::from))
     .collect();
 
+  let tag_name = release["tag_name"]
+    .as_str()
+    .ok_or("Failed to parse JSON: missing tag_name")?
+    .to_string();
+
   Ok(ReleaseData {
-    tag_name: release["tag_name"].as_str().unwrap().to_string(),
+    tag_name,
     release_names,
   })
 }
