@@ -1,0 +1,3 @@
+[env]
+# This is where the CEF download goes when the script fetches it
+CEF_PATH = { value = "src-tauri/target/cef", relative = true }

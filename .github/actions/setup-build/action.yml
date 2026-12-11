@@ -108,3 +108,9 @@ runs:
     - name: Add target
       shell: bash
       run: rustup target add ${{ inputs.target }}
+
+    # Prefetch CEF with our downloader
+    - name: (Linux) Fetch CEF
+      if: ${{ contains(inputs.target, '-linux-') }}
+      shell: bash
+      run: bash scripts/fetch-cef.sh ${{ inputs.target }}

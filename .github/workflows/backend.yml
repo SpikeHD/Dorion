@@ -4,16 +4,22 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - '.github/actions/**'
       - '.github/workflows/backend.yml'
+      - '.cargo/**'
       - 'package.json'
+      - 'scripts/**'
       - 'src-tauri/**'
       - 'updater/**'
     branches:
       - main
   pull_request:
     paths:
+      - '.github/actions/**'
       - '.github/workflows/backend.yml'
+      - '.cargo/**'
       - 'package.json'
+      - 'scripts/**'
       - 'src-tauri/**'
       - 'updater/**'
 
@@ -93,6 +99,10 @@ jobs:
 
       - name: Create empty file named "updater" in src-tauri
         run: touch src-tauri/updater
+
+      - name: (Linux) Fetch CEF
+        if: matrix.platform == 'ubuntu-latest'
+        run: bash scripts/fetch-cef.sh x86_64-unknown-linux-gnu
 
       - name: Clippy check
         run: cargo clippy --manifest-path ./src-tauri/Cargo.toml --no-default-features -- -D warnings

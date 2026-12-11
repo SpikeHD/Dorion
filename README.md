@@ -272,7 +272,13 @@ Dorion supports all themes, BetterDiscord and others, with a [couple caveats](#k
     pnpm build:updater
     ```
 
-6. Build!
+6. (Linux) Prefetch CEF
+
+    ```sh
+    bash scripts/fetch-cef.sh
+    ```
+
+7. Build!
 
     ```sh
     # Build Dorion...
@@ -283,6 +289,8 @@ Dorion supports all themes, BetterDiscord and others, with a [couple caveats](#k
     ```
 
 All built files will be in `src-tauri/target/(release|debug)/`. Installation files (eg. `.msi`, `.deb`) are located in `bundle/`.
+
+The pre-downloaded CEF is cached in `src-tauri/target/cef` and picked up automatically via `.cargo/config.toml`. Pass a Rust target triple to fetch a specific architecture, e.g. `bash scripts/fetch-cef.sh aarch64-unknown-linux-gnu`. Set `CEF_DOWNLOAD_URL` to use a different CEF mirror.
 
 ## Shared CEF
 

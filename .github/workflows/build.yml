@@ -4,8 +4,11 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - '.github/actions/**'
       - '.github/workflows/build.yml'
+      - '.cargo/**'
       - 'package.json'
+      - 'scripts/**'
       - 'src-tauri/**/*'
       - 'src/**/*'
       - 'updater/**/*'
@@ -13,8 +16,11 @@ on:
       - main
   pull_request:
     paths:
+      - '.github/actions/**'
       - '.github/workflows/build.yml'
+      - '.cargo/**'
       - 'package.json'
+      - 'scripts/**'
       - 'src-tauri/**/*'
       - 'src/**/*'
       - 'updater/**/*'

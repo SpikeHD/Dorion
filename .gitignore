@@ -33,6 +33,7 @@ src-tauri/gen
 
 updater/target
 src-tauri/.cef/
+scripts/fetch-cef/target/
 
 # flatpak-builder (local builds)
 /.flatpak-builder
