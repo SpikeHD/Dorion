@@ -19,17 +19,17 @@
     "shupdate": "curl -L https://raw.githubusercontent.com/uwu/shelter-builds/main/shelter.js -o src-tauri/injection/shelter.js"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.3.6",
+    "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^9.39.5",
-    "@tauri-apps/cli": "^2.11.4",
-    "@typescript-eslint/eslint-plugin": "^8.65.0",
-    "@typescript-eslint/parser": "^8.65.0",
-    "esbuild": "^0.28.1",
+    "@tauri-apps/cli": "^2.13.0",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "globals": "^15.15.0",
-    "prettier": "^3.9.6",
+    "prettier": "^3.10.2",
     "typescript": "^5.9.3",
-    "vite": "^8.1.5"
+    "vite": "^8.4.2"
   },
   "packageManager": "pnpm@12.4.1"
 }
