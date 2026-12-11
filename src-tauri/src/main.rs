@@ -283,7 +283,10 @@ fn main() {
     if let Ok(extra) = std::env::var("DORION_EXTRA_CEF_ARGS") {
       for arg in extra.split(';').filter(|a| !a.is_empty()) {
         let (name, value) = arg.split_once('=').unwrap_or((arg, ""));
-        command_line_args.push((name.to_string(), (!value.is_empty()).then_some(value.to_string())));
+        command_line_args.push((
+          name.to_string(),
+          (!value.is_empty()).then_some(value.to_string()),
+        ));
       }
     }
 
