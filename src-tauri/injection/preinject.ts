@@ -215,6 +215,18 @@ async function updateOverlay(toUpdate: Record<string, string>) {
   }
 }
 
+function styleString(contents: string, className: string) {
+  // This will use the DOM in a funky way to validate the css, then we make sure to fix up quotes
+  const cleanContents = cssSanitize(contents)?.replaceAll('\\"', '\'')
+
+  return `;(() => {
+    const ts = document.querySelector('#${className}')
+    ts.textContent = ${JSON.stringify(cleanContents ?? '')}
+
+    console.log('[Theme Loader] Appending Styles to ${className}')
+  })()`
+}
+
 async function handleThemeInjection() {
   const { invoke } = window.__TAURI__.core
 
@@ -247,21 +259,7 @@ async function handleThemeInjection() {
     name: themeName
   })
 
-  // This will use the DOM in a funky way to validate the css, then we make sure to fix up quotes
-  const cleanContents = cssSanitize(localized)?.replaceAll('\\"', '\'')
-
-  return `;(() => {
-    const ts = document.querySelector('#dorion-theme')
-    ts.textContent = \`
-      ${cleanContents?.replace(/`/g, '\\`')
-      // To this day I do not know why I need to do this
-      .replace(/\\8/g, '')
-      .replace(/\\9/g, '')
-    }
-    \`
-
-    console.log('[Theme Loader] Appending Styles')
-  })()`
+  return styleString(localized, 'dorion-theme')
 }
 
 async function handleClientModThemeInjection() {
@@ -278,21 +276,7 @@ async function handleClientModThemeInjection() {
   // Get the initial theme
   const themeContents = await invoke('load_mods_css')
 
-  // This will use the DOM in a funky way to validate the css, then we make sure to fix up quotes
-  const cleanContents = cssSanitize(themeContents)?.replaceAll('\\"', '\'')
-
-  return `;(() => {
-    const ts = document.querySelector('#dorion-client-mods-themes')
-    ts.textContent = \`
-      ${cleanContents?.replace(/`/g, '\\`')
-      // To this day I do not know why I need to do this
-      .replace(/\\8/g, '')
-      .replace(/\\9/g, '')
-    }
-    \`
-
-    console.log('[Theme Loader] Appending Client Mod Styles')
-  })()`
+  return styleString(themeContents, 'dorion-client-mods-themes')
 }
 
 /**

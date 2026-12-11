@@ -1,6 +1,10 @@
 use std::fs;
 
-use crate::{config::get_config, util::http::blocking_client, util::paths::get_theme_dir};
+use crate::{
+  config::get_config,
+  util::http::blocking_client,
+  util::paths::{get_theme_dir, is_plain_name},
+};
 
 fn theme_is_enabled(name: String) -> bool {
   let config = get_config();
@@ -74,7 +78,7 @@ pub fn theme_from_link(link: String, filename: Option<String>) -> String {
 
   let mut filename = theme_name.clone();
 
-  if theme_name.is_empty() {
+  if theme_name.is_empty() || !is_plain_name(&theme_name) {
     return String::new();
   }
 

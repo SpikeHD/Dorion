@@ -108,14 +108,12 @@ const LOCAL_PROTOCOLS = ['about:', 'blob:', 'data:', 'javascript:']
 
 function isExternal(url: string) {
   try {
-    if (url.startsWith('/')) return false
-
-    const parsed = new URL(url)
+    const parsed = new URL(url, window.location.href)
 
     if (LOCAL_PROTOCOLS.includes(parsed.protocol)) return false
 
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return !INTERNAL_DOMAINS.some(domain => parsed.hostname.endsWith(domain))
+      return !INTERNAL_DOMAINS.some(domain => parsed.hostname === domain || parsed.hostname.endsWith(`.${domain}`))
     }
 
     return true
