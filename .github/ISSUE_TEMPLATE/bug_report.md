@@ -20,8 +20,11 @@ Describe what needs to happen in order for the bug to appear.
 ### System Info (please complete):
  - **OS Version**: 
  - **Dorion Version**: 
+ - **Install source/package** (for example: official installer, portable release, AUR):
  - **Extra Client Mods and Plugins**: 
  - **Any other relevant info**: 
+
+For Linux keyboard/input bugs, include your desktop environment, display backend (X11, XWayland, or native Wayland, if known), and your input method and typing mode.
 
 <!--
 HEY!! READ THIS

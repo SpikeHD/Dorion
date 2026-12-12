@@ -363,6 +363,14 @@ If you submit an issue or ask a question in the Discord, it's likely you will be
   * Linux: `~/.config/dorion/webdata` & `~/.config/dorion/config.json`
   * MacOS: `~/Library/Application Support/dorion/webdata` & `~/Library/Application Support/dorion/config.json`
 
+### Accented characters do not compose on Linux
+
+If an input method such as IBus or Fcitx works in other apps but not in Dorion, record the install source (for example, AUR `dorion-bin` or an official portable archive) and whether Dorion is running under X11, XWayland, or native Wayland.
+
+Some packages use the system Chromium Embedded Framework (CEF). On X11/XWayland, a CEF build without GTK support can prevent input-method composition. To compare, try the matching Linux portable archive from the [official releases](https://github.com/SpikeHD/Dorion/releases/latest), which carries its own CEF. Extract it into a separate folder rather than replacing your existing installation.
+
+If the problem persists, report whether the same input works in both builds. Include your Dorion version, Linux distribution, desktop environment, display backend, and input method (for example, Fcitx5 with Vietnamese Telex). Mention whether the problem affects an input method, dead accent keys, or both.
+
 ## Windows
 ### Dorion not opening
 * Try installing via MSI instead of the `.zip` file
