@@ -2,6 +2,15 @@
 
 Thank you for considering working on Dorion! There are only a couple things to keep in mind, as well as some tips to make development quick.
 
+## LLM Policy
+
+1. You have the responsibility to understand the changes you make. My trigger finger is loose and if I feel like you don't, I will close
+   the pull request.
+2. Nothing the user has to read (UI text, project documentation, etc.) should ever be LLM-generated. If you can't take the time to write
+   it, why should anyone take time to read it[^1]?
+3. I prefer PR descriptions, issues, etc. to also not be LLM-generated (because it demonstrates you understand whats going on), but I
+   do understand the use-cases of translations and such, so if you *can*, try to avoid it.
+
 ## Guidelines for Pull Requests
 
 * Ensure pull requests only change one feature or "thing". Do not put 6 different bug fixes into one PR, for example.
@@ -65,3 +74,5 @@ Since my [shelter-plugins](https://github.com/SpikeHD/shelter-plugins) are an en
 5. Disable Dorion plugin in "Performance & Extras"
 6. Copy the contents of whichever plugin you're testing via `./dist/plugins/plugin.js` into the Shelter "Add Plugin" menu. Remember to disable the default version
 of whichever you are testing, if needed.
+
+[^1]: I also find Claude-speak very annoying and I don't want that anywhere near my projects where I can avoid it
