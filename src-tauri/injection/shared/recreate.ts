@@ -192,8 +192,29 @@ export function proxyNotification() {
   window.nativeNotification = window.Notification
 
   // @ts-expect-error shut up
-  window.Notification = function(...args) {
-    // Stub this
+  window.Notification = class extends EventTarget {
+    title: string
+    body: string
+    tag: string
+    icon: string
+    data: unknown
+    silent: boolean | null
+    onclick = null
+    onclose = null
+    onerror = null
+    onshow = null
+
+    constructor(title?: string, options?: NotificationOptions) {
+      super()
+      this.title = title ?? ''
+      this.body = options?.body ?? ''
+      this.tag = options?.tag ?? ''
+      this.icon = options?.icon ?? ''
+      this.data = options?.data ?? null
+      this.silent = options?.silent ?? null
+    }
+
+    close() {}
   }
 
   window.Notification.requestPermission = async () => 'granted'
