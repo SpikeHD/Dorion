@@ -5,6 +5,8 @@ use std::{fmt::Display, fs, path::PathBuf};
 #[derive(Debug)]
 pub struct ReleaseData {
   pub tag_name: String,
+  #[cfg(target_os = "windows")]
+  pub digests: std::collections::HashMap<String, String>,
   pub release_names: Vec<String>,
 }
 
@@ -44,6 +46,17 @@ pub fn get_release(user: impl AsRef<str>, repo: impl AsRef<str>) -> Result<Relea
 
   Ok(ReleaseData {
     tag_name,
+    #[cfg(target_os = "windows")]
+    digests: asset_array
+      .unwrap()
+      .iter()
+      .filter_map(|asset| {
+        Some((
+          asset["name"].as_str()?.into(),
+          asset["digest"].as_str()?.into(),
+        ))
+      })
+      .collect(),
     release_names,
   })
 }

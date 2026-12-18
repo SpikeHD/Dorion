@@ -43,6 +43,8 @@ pub async fn do_update(win: tauri::WebviewWindow<crate::Runtime>, to_update: Vec
   if config_is_local() {
     updater.arg("--local");
     updater.arg("true");
+    #[cfg(target_os = "windows")]
+    updater.args(["--arch", std::env::consts::ARCH]);
   }
 
   let mut process = match updater.spawn() {
