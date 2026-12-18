@@ -13,7 +13,7 @@ pub async fn fetch_image(url: String) -> Option<String> {
     .header("User-Agent", "Dorion")
     .send()
     .await
-    .unwrap();
+    .ok()?;
 
   // extract the content type
   let content_type = response
@@ -30,7 +30,7 @@ pub async fn fetch_image(url: String) -> Option<String> {
     return None;
   }
 
-  let bytes = response.bytes().await.unwrap();
+  let bytes = response.bytes().await.ok()?;
   let base64 = general_purpose::STANDARD.encode(bytes);
   let image = format!("data:{content_type};base64,{base64}");
 
@@ -63,6 +63,23 @@ fn open_folder(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
   Ok(())
 }
 
+/// Prevents hanging processes on close
+#[cfg(target_os = "linux")]
+pub fn mark_fds_cloexec() {
+  let Ok(fds) = std::fs::read_dir("/proc/self/fd") else {
+    return;
+  };
+
+  for fd in fds.flatten() {
+    if let Ok(num) = fd.file_name().to_string_lossy().parse::<libc::c_int>() {
+      unsafe { libc::fcntl(num, libc::F_SETFD, libc::FD_CLOEXEC) };
+    }
+  }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn mark_fds_cloexec() {}
+
 #[tauri::command]
 pub fn get_platform() -> &'static str {
   #[cfg(target_os = "windows")]
@@ -76,7 +93,7 @@ pub fn get_platform() -> &'static str {
 }
 
 #[tauri::command]
-pub fn restart_in_safemode(app: tauri::AppHandle) {
+pub fn restart_in_safemode(app: tauri::AppHandle<crate::Runtime>) {
   let current_exe = match std::env::current_exe() {
     Ok(current_exe) => current_exe,
     Err(e) => {
@@ -84,6 +101,9 @@ pub fn restart_in_safemode(app: tauri::AppHandle) {
       return;
     }
   };
+
+  // New fds created after the sweep are still inheritable
+  mark_fds_cloexec();
 
   match Command::new(current_exe).arg("--safemode").spawn() {
     Ok(_) => app.exit(0),

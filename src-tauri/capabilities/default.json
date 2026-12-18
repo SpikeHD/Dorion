@@ -5,7 +5,8 @@
   "remote": {
     "urls": [
       "https://discord.com/*",
-      "https://*.discord.com/*"
+      "https://ptb.discord.com/*",
+      "https://canary.discord.com/*"
     ]
   },
   "platforms": [
@@ -26,6 +27,8 @@
     "core:tray:default",
     "core:window:allow-set-fullscreen",
     "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-start-resize-dragging",
     "core:webview:default",
     "core:webview:allow-set-webview-zoom",
     "shell:default",
@@ -43,6 +46,7 @@
           "url": "http://**/*"
         }
       ]
-    }
+    },
+    "dorion-commands"
   ]
 }

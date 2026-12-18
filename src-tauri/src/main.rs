@@ -22,11 +22,15 @@ use injection::{
 };
 use processors::{css_preprocess, js_preprocess};
 use profiles::init_profiles_folders;
+#[cfg(target_os = "linux")]
+use util::paths::get_cef_data_dir;
+#[cfg(not(target_os = "linux"))]
+use util::paths::get_webdata_dir;
 use util::{
   helpers,
   logger::log,
   notifications,
-  paths::{get_webdata_dir, is_portable},
+  paths::is_portable,
   window_helpers::{self, clear_cache_check},
 };
 
@@ -39,16 +43,33 @@ use crate::{
   },
 };
 
+#[cfg(target_os = "linux")]
+fn data_dir() -> std::path::PathBuf {
+  get_cef_data_dir()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn data_dir() -> std::path::PathBuf {
+  get_webdata_dir()
+}
+
 mod args;
 mod config;
 mod functionality;
 mod gpu;
 mod injection;
+#[cfg(target_os = "linux")]
+mod permissions;
 mod processors;
 mod profiles;
 mod release;
 mod util;
 mod window;
+
+#[cfg(target_os = "linux")]
+type Runtime = tauri_runtime_cef::CefRuntime<tauri::EventLoopMessage>;
+#[cfg(not(target_os = "linux"))]
+type Runtime = tauri::Wry;
 
 const HASH: Option<&'static str> = std::option_env!("GIT_HASH");
 
@@ -82,6 +103,33 @@ fn should_disable_plugins() -> bool {
 }
 
 fn main() {
+  // Handle CEF helper args before main arg processing
+  #[cfg(target_os = "linux")]
+  if std::env::args().any(|arg| arg.starts_with("--type=")) {
+    tauri_runtime_cef::run_cef_helper_process();
+    return;
+  }
+
+  #[cfg(target_os = "linux")]
+  if std::env::var_os("DORION_CEF_ARG_REEXEC").is_none() {
+    let argv = std::env::args_os().collect::<Vec<_>>();
+
+    if !argv.iter().any(|arg| arg == "--no-sandbox") {
+      unsafe {
+        std::env::set_var("DORION_CEF_ARG_REEXEC", "1");
+      }
+      let exe = std::env::current_exe().unwrap_or_else(|_| argv[0].clone().into());
+      let err = std::os::unix::process::CommandExt::exec(
+        std::process::Command::new(&exe)
+          .args(&argv[1..])
+          .arg("--no-sandbox"),
+      );
+
+      eprintln!("[dorion] CEF --no-sandbox re-exec failed: {err}");
+      std::process::exit(1);
+    }
+  }
+
   if args::is_help() {
     return;
   }
@@ -93,9 +141,19 @@ fn main() {
   logger::init(true);
 
   std::panic::set_hook(Box::new(|info| {
-    log!("Panic occurred: {:?}", info);
-  }));
+    let payload = info.payload();
+    let message = payload
+      .downcast_ref::<&str>()
+      .copied()
+      .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+      .unwrap_or("<non-string panic payload>");
+    let location = info
+      .location()
+      .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+      .unwrap_or_else(|| "<unknown location>".to_string());
 
+    log!("Panic occurred at {location}: {message}");
+  }));
   #[cfg(target_os = "windows")]
   log!("Are we on Windows 7: {}", helpers::is_windows_7());
 
@@ -127,9 +185,6 @@ fn main() {
     #[cfg(target_os = "windows")]
     gpu::disable_hardware_accel_windows();
   }
-
-  #[cfg(target_os = "linux")]
-  gpu::disable_dma();
 
   log!("Are we portable? {}", is_portable());
 
@@ -189,7 +244,7 @@ fn main() {
 
   #[allow(clippy::single_match)]
   #[allow(unused_mut)]
-  let mut builder = tauri::Builder::default();
+  let mut builder = tauri::Builder::<Runtime>::new();
 
   if !config.multi_instance.unwrap_or(false) {
     builder = builder.plugin(tauri_plugin_single_instance::init(
@@ -199,6 +254,58 @@ fn main() {
         }
       },
     ));
+  }
+
+  #[cfg(target_os = "linux")]
+  {
+    let mut command_line_args = vec![
+      ("--no-sandbox".into(), None),
+      ("--disable-gpu-sandbox".into(), None),
+      ("enable-logging".into(), Some("stderr".into())),
+      ("v".into(), Some("1".into())),
+    ];
+
+    if config.disable_hardware_accel.unwrap_or(false) {
+      log!("Hardware acceleration disabled");
+      command_line_args.push(("--disable-gpu".into(), None));
+      command_line_args.push(("--disable-gpu-compositing".into(), None));
+    }
+
+    if let Ok(port) = std::env::var("DORION_DEBUG_PORT") {
+      command_line_args.push(("remote-debugging-port".into(), Some(port)));
+    }
+
+    // unused Chromium features
+    command_line_args.push(("disable-features".into(), Some("Autofill,SidePanel,Collaboration,WebBluetooth,Geolocation,Translate,Prerender,Prefetch,Shopping,MediaSession,PrivacySandbox".into())));
+    command_line_args.push(("renderer-process-limit".into(), Some("1".into())));
+
+    // semicolon-separated extra Chromium switches, "name" or "name=value"
+    if let Ok(extra) = std::env::var("DORION_EXTRA_CEF_ARGS") {
+      for arg in extra.split(';').filter(|a| !a.is_empty()) {
+        let (name, value) = arg.split_once('=').unwrap_or((arg, ""));
+        command_line_args.push((
+          name.to_string(),
+          (!value.is_empty()).then_some(value.to_string()),
+        ));
+      }
+    }
+
+    tauri_runtime_cef::configure(tauri_runtime_cef::CefConfig {
+      identifier: context.config().identifier.clone(),
+      command_line_args,
+      ..Default::default()
+    });
+
+    tauri_runtime_cef::set_permission_policy(|request, responder| {
+      if permissions::is_allowed(&request) {
+        responder.allow();
+      } else {
+        responder.deny(tauri_runtime_cef::DenyReason::PolicyDenied);
+      }
+    });
+
+    tauri_runtime_cef::set_popup_policy(|req| req.url.starts_with("about:devtools"));
+    tauri_runtime_cef::set_bypass_csp_policy(|req| req.webview_label == "main");
   }
 
   let app = builder
@@ -309,7 +416,7 @@ fn main() {
         if get_config().sys_tray.unwrap_or(false) {
           // https://github.com/tauri-apps/tauri/issues/3084#issuecomment-1477675840
           #[cfg(target_os = "macos")]
-          tauri::AppHandle::hide(window.app_handle()).unwrap_or_default();
+          tauri::AppHandle::<crate::Runtime>::hide(window.app_handle()).unwrap_or_default();
 
           #[cfg(not(target_os = "macos"))]
           window.hide().unwrap_or_default();
@@ -325,9 +432,21 @@ fn main() {
       }
       _ => {}
     })
-    .setup(move |app: &mut tauri::App| {
+    .setup(move |app: &mut tauri::App<crate::Runtime>| {
       // Init plugin list
       plugin::get_new_plugins();
+
+      #[cfg(target_os = "linux")]
+      {
+        if let Err(err) = gtk::init() {
+          log!("gtk::init failed: {}", err);
+          return Err(std::io::Error::other(
+            format!("gtk::init failed: {err}"),
+          )
+          .into());
+        }
+        tauri_runtime_cef::install_x_error_handlers();
+      }
 
       let config = get_config();
       let preinject = PREINJECT.clone();
@@ -337,7 +456,7 @@ fn main() {
         .resizable(true)
         .min_inner_size(800.0, 600.0)
         .disable_drag_drop_handler()
-        .data_directory(get_webdata_dir())
+        .data_directory(data_dir())
         // Prevent flickering by starting hidden, and show later
         .visible(false)
         .decorations(true)
@@ -381,7 +500,7 @@ fn main() {
               label,
               tauri::WebviewUrl::External(url),
             )
-            .data_directory(get_webdata_dir())
+            .data_directory(data_dir())
             .browser_extensions_enabled(true)
             .title("Popout")
             .window_features(features);
@@ -440,13 +559,12 @@ fn main() {
             let path = url.path();
             log!("Deep link event: {path}");
 
-            if let Some(win) = handle.get_webview_window("main") {
-              let full_url = get_client_url();
-              let url = Url::parse(format!("{full_url}{path}").as_str());
-
-              if let Ok(url) = url {
-                win.navigate(url).unwrap_or_default();
-              }
+            // Only the path is taken from the link
+            if let Some(win) = handle.get_webview_window("main")
+              && let Ok(mut url) = Url::parse(&get_client_url())
+            {
+              url.set_path(path);
+              win.navigate(url).unwrap_or_default();
             }
           }
         }
@@ -470,6 +588,10 @@ fn main() {
       // shortcut from inside the final event callback.
       #[cfg(target_os = "windows")]
       drop(winrt_identity_registration.take());
+
+      // tauri spawns the restart process right after this callback
+      #[cfg(target_os = "linux")]
+      helpers::mark_fds_cloexec();
 
       log!("App exited");
     }

@@ -24,7 +24,9 @@ pub fn main() {
   if args.main {
     #[cfg(target_os = "windows")]
     if args.local {
-      update_main_kinda();
+      if let Err(e) = update_portable(&mut pargs) {
+        eprintln!("Portable update failed: {e}");
+      }
       return;
     }
 
@@ -161,96 +163,114 @@ pub fn update_main() {
 }
 
 #[cfg(target_os = "windows")]
-pub fn update_main_kinda() {
-  let release = match get_release("SpikeHD", "Dorion") {
-    Ok(release) => release,
-    Err(e) => {
-      println!("Failed to get release: {}", e);
-      return;
-    }
+fn update_portable(args: &mut Arguments) -> Result<(), Box<dyn std::error::Error>> {
+  use ring::digest::{SHA256, digest};
+  use std::{
+    io::{Cursor, Read},
+    process::Command,
   };
 
-  println!("Latest Dorion release: {}", release.tag_name);
-
-  let arch = if cfg!(target_arch = "aarch64") {
-    "win_arm64"
-  } else {
-    "win64"
+  // The CI-built updater may be x64 even when Dorion itself is ARM64.
+  let suffix = match args.value_from_str::<_, String>("--arch")?.as_str() {
+    "aarch64" => "_win_arm64_portable.zip",
+    "x86_64" => "_win64_portable.zip",
+    _ => return Err("Unsupported Dorion architecture".into()),
   };
-
-  let release_name = match release
+  let release = get_release("SpikeHD", "Dorion")?;
+  let name = release
     .release_names
     .iter()
-    .find(|name| name.ends_with(".zip") && name.contains(arch))
-  {
-    Some(name) => name.clone(),
-    None => {
-      println!("No portable package found");
-      return;
-    }
-  };
-
-  println!("Downloading {}...", release_name);
-
-  let release_path = download_release(
-    "SpikeHD",
-    "Dorion",
-    release.tag_name.clone(),
-    release_name.clone(),
-    std::env::temp_dir(),
+    .find(|name| name.ends_with(suffix))
+    .ok_or("No matching portable package")?;
+  let expected = release.digests.get(name).ok_or("Missing release digest")?;
+  let url = format!(
+    "https://github.com/SpikeHD/Dorion/releases/download/{}/{name}",
+    release.tag_name
   );
+  let mut bytes = Vec::new();
+  ureq::get(&url)
+    .set("User-Agent", "Dorion")
+    .call()?
+    .into_reader()
+    .read_to_end(&mut bytes)?;
 
-  let exe = match std::env::current_exe() {
-    Ok(exe) => exe,
-    Err(_) => return,
-  };
-
-  let install_dir = match exe.parent() {
-    Some(dir) => dir.to_path_buf(),
-    None => return,
-  };
-
-  println!("Stopping Dorion...");
-  let _ = std::process::Command::new("taskkill")
-    .args(["/F", "/IM", "Dorion.exe"])
-    .status();
-  std::thread::sleep(std::time::Duration::from_secs(2));
-
-  let old_updater = exe.with_extension("old");
-  let old_updater = match std::fs::rename(&exe, &old_updater) {
-    Ok(()) => Some(old_updater),
-    Err(e) => {
-      println!("Failed to rename current updater: {}", e);
-      None
+  // Extract the same bytes we verified, without reopening a shared temp file.
+  let hash = digest(&SHA256, &bytes);
+  let actual = hash
+    .as_ref()
+    .iter()
+    .fold(String::from("sha256:"), |mut s, b| {
+      use std::fmt::Write;
+      write!(s, "{b:02x}").unwrap();
+      s
+    });
+  if &actual != expected {
+    return Err("Portable package digest mismatch".into());
+  }
+  let mut archive = zip::ZipArchive::new(Cursor::new(bytes))?;
+  for name in ["Dorion.exe", "updater.exe"] {
+    if !archive.by_name(name)?.is_file() {
+      return Err("Invalid portable package".into());
     }
-  };
-
-  println!("Extracting update...");
-  if let Err(e) = extract_update(&release_path, &install_dir) {
-    println!("Failed to extract the update: {}", e);
-    return;
   }
 
-  let _ = std::process::Command::new(install_dir.join("Dorion.exe")).spawn();
-
-  if let Some(old) = old_updater {
-    remove_old_updater(&old);
+  let exe = std::env::current_exe()?;
+  let dir = exe.parent().ok_or("Missing install directory")?;
+  let dorion = dir.join("Dorion.exe");
+  let status = Command::new("taskkill")
+    .args(["/F", "/IM", "Dorion.exe"])
+    .status()?;
+  if !status.success() {
+    return Err("Could not stop Dorion".into());
   }
+
+  let result = install_portable(&dorion, &exe, || {
+    archive.extract(dir).map_err(std::io::Error::from)
+  });
+  let restart = Command::new(&dorion).spawn();
+  result?;
+  remove_old_updater(&exe.with_extension("old"));
+  restart?;
+  Ok(())
 }
 
-// Extract the downloaded portable update over the install folder. Using the zip crate keeps
-// the updater self-contained instead of shelling out to PowerShell.
-#[cfg(target_os = "windows")]
-fn extract_update(zip_path: &std::path::Path, install_dir: &std::path::Path) -> Result<(), String> {
-  let file = std::fs::File::open(zip_path)
-    .map_err(|e| format!("Failed to open {}: {}", zip_path.display(), e))?;
+#[cfg(any(target_os = "windows", test))]
+fn install_portable(
+  dorion: &std::path::Path,
+  updater: &std::path::Path,
+  extract: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<()> {
+  use std::{
+    fs,
+    time::{Duration, Instant},
+  };
 
-  let mut archive =
-    zip::ZipArchive::new(file).map_err(|e| format!("Failed to read the update archive: {}", e))?;
+  let deadline = Instant::now() + Duration::from_secs(30);
+  while let Err(e) = fs::OpenOptions::new().write(true).open(dorion) {
+    if Instant::now() >= deadline {
+      return Err(e);
+    }
+    std::thread::sleep(Duration::from_millis(250));
+  }
 
-  archive
-    .extract(install_dir)
-    .map_err(|e| format!("Failed to write to {}: {}", install_dir.display(), e))
+  let old_app = dorion.with_extension("old");
+  let old_updater = updater.with_extension("old");
+  fs::rename(dorion, &old_app)?;
+  if let Err(e) = fs::rename(updater, &old_updater) {
+    fs::rename(old_app, dorion)?;
+    return Err(e);
+  }
+  if let Err(e) = extract() {
+    // Attempt both restores even if one of the files is locked.
+    let app = fs::rename(old_app, dorion);
+    let helper = fs::rename(old_updater, updater);
+    app.and(helper)?;
+    return Err(e);
+  }
+  if let Err(e) = fs::remove_file(old_app) {
+    eprintln!("Could not clean up Dorion.old: {e}");
+  }
+  Ok(())
 }
 
 // We cannot delete the file we are currently running from, so we politely ask PowerShell
@@ -347,3 +367,23 @@ pub fn update_main() {
 
 #[cfg(target_os = "linux")]
 pub fn update_main() {}
+
+#[test]
+fn restores_both_executables_after_partial_extraction() -> std::io::Result<()> {
+  use std::fs;
+  let dir = std::env::temp_dir().join(format!("dorion-test-{}", std::process::id()));
+  fs::create_dir(&dir)?;
+  let app = dir.join("Dorion.exe");
+  let updater = dir.join("updater.exe");
+  fs::write(&app, "original app")?;
+  fs::write(&updater, "original updater")?;
+  let result = install_portable(&app, &updater, || {
+    fs::write(&app, "partial")?;
+    fs::write(&updater, "partial")?;
+    Err(std::io::Error::other("extraction failed"))
+  });
+  assert_eq!(result.unwrap_err().to_string(), "extraction failed");
+  assert_eq!(fs::read_to_string(app)?, "original app");
+  assert_eq!(fs::read_to_string(updater)?, "original updater");
+  fs::remove_dir_all(dir)
+}

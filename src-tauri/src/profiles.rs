@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
 use crate::{
-  config::{Config, get_config},
+  config::Config,
   log,
-  util::paths::profiles_dir,
+  util::paths::{current_profile, is_plain_name, profiles_dir},
 };
 
 pub fn init_profiles_folders() {
@@ -53,9 +53,7 @@ pub fn get_profile_list() -> Vec<String> {
 #[tauri::command]
 pub fn get_current_profile_folder() -> PathBuf {
   let profiles_folder = profiles_dir();
-  let current_profile = get_config().profile.unwrap_or("default".to_string());
-
-  let profile_folder = profiles_folder.join(current_profile);
+  let profile_folder = profiles_folder.join(current_profile());
 
   // If it doesn't exist, just use the default path
   if !profile_folder.exists() {
@@ -67,6 +65,11 @@ pub fn get_current_profile_folder() -> PathBuf {
 
 #[tauri::command]
 pub fn create_profile(name: String) {
+  if !is_plain_name(&name) {
+    log!("Invalid profile name: {}", name);
+    return;
+  }
+
   let profiles_folder = profiles_dir();
 
   let new_profile_folder = profiles_folder.join(name);
@@ -80,7 +83,7 @@ pub fn create_profile(name: String) {
 
 #[tauri::command]
 pub fn delete_profile(name: String) {
-  if name == "default" {
+  if name.eq_ignore_ascii_case("default") || !is_plain_name(&name) {
     return;
   }
 

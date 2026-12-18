@@ -187,6 +187,27 @@ pub fn get_main_extension_path() -> PathBuf {
   extension_dir
 }
 
+// Profile and theme names end up as folder or file names
+pub fn is_plain_name(name: &str) -> bool {
+  // Windows drops trailing dots and spaces, so "..." would mean the parent folder
+  if cfg!(windows) && name.ends_with(['.', ' ']) {
+    return false;
+  }
+
+  let mut parts = std::path::Path::new(name).components();
+  matches!(
+    (parts.next(), parts.next()),
+    (Some(std::path::Component::Normal(_)), None)
+  )
+}
+
+pub fn current_profile() -> String {
+  args::get_profile()
+    .or_else(|| get_config().profile)
+    .filter(|p| is_plain_name(p))
+    .unwrap_or("default".to_string())
+}
+
 pub fn profiles_dir() -> PathBuf {
   let current_exe = std::env::current_exe().unwrap_or_default();
 
@@ -206,15 +227,10 @@ pub fn profiles_dir() -> PathBuf {
     .join("profiles")
 }
 
+#[cfg(not(target_os = "linux"))]
 pub fn get_webdata_dir() -> PathBuf {
   // Grab from args first, it should take precedence
-  let profile = match args::get_profile() {
-    Some(p) => p,
-    None => {
-      let cfg = get_config();
-      cfg.profile.unwrap_or("default".to_string())
-    }
-  };
+  let profile = current_profile();
   let profiles = profiles_dir();
   let dir = profiles.join(profile).join("webdata");
 
@@ -224,7 +240,22 @@ pub fn get_webdata_dir() -> PathBuf {
   dir
 }
 
-pub fn updater_dir(win: &tauri::WebviewWindow) -> PathBuf {
+#[cfg(target_os = "linux")]
+pub fn get_cef_data_dir() -> PathBuf {
+  let profile = current_profile();
+  // Chromium profile names must be a single path component under the cache root
+  let dir = dirs::cache_dir()
+    .unwrap_or_else(std::env::temp_dir)
+    .join("com.spikehd.dorion")
+    .join("cef")
+    .join(format!("dorion-{}", profile));
+
+  create_if_not_exists(&dir);
+
+  dir
+}
+
+pub fn updater_dir(win: &tauri::WebviewWindow<crate::Runtime>) -> PathBuf {
   let current_exe = std::env::current_exe().unwrap_or_default();
 
   if is_portable() {
